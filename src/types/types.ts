@@ -100,6 +100,36 @@ export interface RoleOption {
   id: string;
   name: string;
   permissions?: string[];
+  description?: string;
+  // System roles are platform-defined and immutable; custom roles belong to one company
+  isSystem?: boolean;
+  companyId?: string;
+  userCount?: number;
+  createdAt?: string;
+}
+
+// GET admin/permissions — the fixed catalog for the role builder
+export interface PermissionCatalogGroup {
+  group: string;
+  permissions: { name: string; label: string; description?: string }[];
+}
+
+// PUT admin/roles/{roleId} (and its ?dryRun=true preview) — the impact of a role edit
+export interface RoleUpdateImpact {
+  roleId: string;
+  name: string;
+  affectedUserCount: number;
+  permissionsAdded: string[];
+  permissionsRemoved: string[];
+  applied: boolean;
+}
+
+// GET admin/users/{userId}/access and GET admin/me/access
+export interface UserAccess {
+  userId: string;
+  email: string;
+  roles: { roleId: string; name: string; isSystem: boolean; permissions: string[] }[];
+  effectivePermissions: string[];
 }
 
 export interface AdminUserQueryParams {

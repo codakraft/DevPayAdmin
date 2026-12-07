@@ -6,7 +6,7 @@ import {
   FetchBaseQueryError,
 } from "@reduxjs/toolkit/query/react";
 import { API_BASE_URL } from "../config/environment";
-import { AdminUser, AdminUserQueryParams, AdminUserResponse, CompanyDashboardResponse, CreateLoanData, RoleOption, WalletResponse, FundWalletRequestData, FundWalletResponse, CompleteFundWalletRequestData, CompleteFundWalletResponse, WalletTransactionsResponse, WalletTransactionsRequest } from "../types/types";
+import { AdminUser, AdminUserQueryParams, AdminUserResponse, CompanyDashboardResponse, CreateLoanData, RoleOption, WalletResponse, FundWalletRequestData, FundWalletResponse, CompleteFundWalletRequestData, CompleteFundWalletResponse, WalletTransactionsResponse, WalletTransactionsRequest, PermissionCatalogGroup, RoleUpdateImpact, UserAccess } from "../types/types";
 import {
   ACCESS_TOKEN_KEY,
   REFRESH_TOKEN_KEY,
@@ -144,7 +144,7 @@ const baseQueryWithReauth: BaseQueryFn<
 export const apiSlice = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithReauth,
-  tagTypes: ["AdminUsers"],
+  tagTypes: ["AdminUsers", "Roles"],
   endpoints: (builder) => ({
         // Returns a fresh token pair in `data`; every older token is revoked
         changePassword: builder.mutation<any, {
@@ -208,10 +208,91 @@ export const apiSlice = createApi({
         body,
       }),
     }),
+    // System roles plus the caller's company's custom roles (needs users.view)
     getRoles: builder.query<{ success: boolean; message: string; data: RoleOption[] }, void>({
       query: () => ({
         url: `admin/roles`,
         method: "GET",
+      }),
+      providesTags: ["Roles"],
+    }),
+    // The fixed permission catalog for the role builder (needs users.view)
+    getPermissionCatalog: builder.query<
+      { success: boolean; message: string; data: PermissionCatalogGroup[] },
+      void
+    >({
+      query: () => ({
+        url: `admin/permissions`,
+        method: "GET",
+      }),
+    }),
+    // The caller's own roles and effective permissions, resolved server-side.
+    // This is the source of truth for UI gating since the JWT no longer
+    // carries permission claims.
+    getMyAccess: builder.query<
+      { success: boolean; message: string; data: UserAccess },
+      void
+    >({
+      query: () => ({
+        url: `admin/me/access`,
+        method: "GET",
+      }),
+    }),
+    // Why a user can (or can't) do something: roles and the effective union
+    getUserAccess: builder.query<
+      { success: boolean; message: string; data: UserAccess },
+      string
+    >({
+      query: (userId) => ({
+        url: `admin/users/${userId}/access`,
+        method: "GET",
+      }),
+      providesTags: ["AdminUsers", "Roles"],
+    }),
+    // Create a custom role. companyId is required for SuperAdmins only.
+    // 403 when a requested permission is outside the caller's own set.
+    createRole: builder.mutation<
+      { success: boolean; message: string; data: RoleOption },
+      { name: string; description?: string; permissions?: string[]; cloneFromRoleId?: string; companyId?: string }
+    >({
+      query: (body) => ({
+        url: `admin/roles`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Roles"],
+    }),
+    // Custom roles only. dryRun previews the impact without saving.
+    updateRole: builder.mutation<
+      { success: boolean; message: string; data: RoleUpdateImpact },
+      { roleId: string; name?: string; description?: string; permissions?: string[]; dryRun?: boolean }
+    >({
+      query: ({ roleId, dryRun, ...body }) => ({
+        url: `admin/roles/${roleId}${dryRun ? "?dryRun=true" : ""}`,
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: (result, error, { dryRun }) =>
+        dryRun || error ? [] : ["Roles", "AdminUsers"],
+    }),
+    // 409 while users hold the role; retry with reassignToRoleId to move them
+    deleteRole: builder.mutation<
+      { success: boolean; message: string; data?: { roleId: string; name: string; reassignedUsers: number; reassignedTo?: string } },
+      { roleId: string; reassignToRoleId?: string }
+    >({
+      query: ({ roleId, reassignToRoleId }) => ({
+        url: `admin/roles/${roleId}`,
+        method: "DELETE",
+        params: reassignToRoleId ? { reassignToRoleId } : undefined,
+      }),
+      invalidatesTags: (result, error) => (error ? [] : ["Roles", "AdminUsers"]),
+    }),
+    // SuperAdmin only: companies, for the role builder's company picker
+    getCompanies: builder.query<any, { page?: number; pageSize?: number } | void>({
+      query: (params) => ({
+        url: `company/sa/all`,
+        method: "GET",
+        params: params || undefined,
       }),
     }),
     assignRole: builder.mutation<any, { userId: string; roleId: string }>({
@@ -448,6 +529,13 @@ export const {
   useLazyGetAuditTrailQuery,
   useGetAuditCategoriesQuery,
   useGetRolesQuery,
+  useGetPermissionCatalogQuery,
+  useLazyGetMyAccessQuery,
+  useGetUserAccessQuery,
+  useCreateRoleMutation,
+  useUpdateRoleMutation,
+  useDeleteRoleMutation,
+  useGetCompaniesQuery,
   useCreateUserMutation,
   useChangePasswordMutation,
   useAssignRoleMutation,

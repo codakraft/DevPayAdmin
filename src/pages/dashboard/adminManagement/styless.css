@@ -679,6 +679,129 @@
   font-weight: 500;
 }
 
+.role-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.role-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.role-badge.system {
+  background-color: #EEF2FF;
+  color: #4338CA;
+}
+
+.role-badge.custom {
+  background-color: #E8F0E8;
+  color: #3A7145;
+}
+
+.role-user-count {
+  font-size: 12px;
+  font-weight: 400;
+  color: #6B7280;
+}
+
+.role-description {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #6B7280;
+}
+
+.role-row-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.role-action-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #3A7145;
+  cursor: pointer;
+}
+
+.role-action-link:hover {
+  text-decoration: underline;
+}
+
+.role-action-link.danger {
+  color: #B91C1C;
+}
+
+.role-form-select {
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid #D1D5DB;
+  border-radius: 6px;
+  font-size: 14px;
+  width: 100%;
+  background-color: white;
+}
+
+.role-form-select:focus {
+  outline: none;
+  border-color: #4D774E;
+  box-shadow: 0 0 0 2px rgba(77, 119, 78, 0.1);
+}
+
+.permission-group-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 4px;
+}
+
+.permission-description {
+  color: #6B7280;
+  font-weight: 400;
+}
+
+.role-editor-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.role-reassign-panel {
+  max-width: 900px;
+  background-color: #FFFBEB;
+  border: 1px solid #FDE68A;
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  font-size: 14px;
+  color: #374151;
+}
+
+.role-reassign-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+  align-items: center;
+}
+
+.role-reassign-controls .role-form-select {
+  max-width: 280px;
+}
+
+.role-management-page .page-header .save-button,
+.role-management-page .page-header button[class*="button"] {
+  margin-top: 8px;
+}
+
 @media (max-width: 640px) {
   .admin-management-actions {
     justify-content: stretch;

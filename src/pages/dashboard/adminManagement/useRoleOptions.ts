@@ -18,6 +18,12 @@ const toRoleOptions = (response: unknown): RoleOption[] => {
       id: r.id,
       name: r.name,
       permissions: Array.isArray(r.permissions) ? r.permissions : [],
+      description: typeof r.description === "string" ? r.description : undefined,
+      // Roles from a backend without custom roles are all system roles
+      isSystem: typeof r.isSystem === "boolean" ? r.isSystem : true,
+      companyId: typeof r.companyId === "string" ? r.companyId : undefined,
+      userCount: typeof r.userCount === "number" ? r.userCount : undefined,
+      createdAt: typeof r.createdAt === "string" ? r.createdAt : undefined,
     }));
 };
 
@@ -32,9 +38,11 @@ const useRoleOptions = ({ assignableOnly = false }: UseRoleOptionsArgs = {}) => 
   const { isSuperAdmin } = useAuth();
 
   const allRoles = toRoleOptions(data);
+  // A company Admin may assign staff system roles and their own company's
+  // custom roles (the API only returns their company's custom roles)
   const roles =
     assignableOnly && !isSuperAdmin
-      ? allRoles.filter((r) => STAFF_ROLES.has(r.name))
+      ? allRoles.filter((r) => STAFF_ROLES.has(r.name) || r.isSystem === false)
       : allRoles;
 
   return { roles, allRoles, isLoading, isError };

@@ -72,6 +72,17 @@ export const formatRoleName = (role: string | null | undefined): string => {
 };
 
 /**
+ * Readable permission name when the catalog has no label
+ * @param permission - e.g. "loans.approve"
+ * @returns e.g. "Loans: Approve"
+ */
+export const formatPermission = (permission: string): string =>
+  permission
+    .split('.')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(': ');
+
+/**
  * Readable list of a user's roles
  * @param user - User with `roles` (all roles) and/or `role` (first role only)
  * @returns e.g. "Loan Officer, Auditor"

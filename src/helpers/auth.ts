@@ -6,6 +6,8 @@ export const USER_KEY = "devpay_admin_user";
 export const PENDING_USER_KEY = "devpay_admin_pending_user";
 // Last user activity, for the idle session timeout (shared across tabs)
 export const LAST_ACTIVITY_KEY = "devpay_admin_last_activity";
+// Effective permissions, from verify-login or admin/me/access (not the JWT)
+export const PERMISSIONS_KEY = "devpay_admin_permissions";
 const LOGIN_NOTICE_KEY = "devpay_admin_login_notice";
 
 // Fired in this tab whenever the access token is replaced (e.g. after a refresh)
@@ -47,11 +49,13 @@ export const Permissions = {
   AuditView: "audit.view",
   SupportView: "support.view",
   SupportManage: "support.manage",
+  RolesManage: "roles.manage", // create/edit/delete custom roles
 } as const;
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions];
 
-// Roles a company Admin is allowed to give to users
+// Staff system roles. A company Admin may also assign their company's custom
+// roles (isSystem === false), just never Admin or SuperAdmin.
 export const STAFF_ROLES = new Set([
   "LoanOfficer",
   "Underwriter",
@@ -61,6 +65,9 @@ export const STAFF_ROLES = new Set([
   "Auditor",
   "Viewer",
 ]);
+
+// System roles only a SuperAdmin may assign or manage holders of
+export const PRIVILEGED_ROLES = new Set(["Admin", "SuperAdmin"]);
 
 export interface TokenClaims {
   userId?: string;
@@ -109,6 +116,23 @@ export const clearStoredAuth = () => {
   localStorage.removeItem(USER_KEY);
   localStorage.removeItem(PENDING_USER_KEY);
   localStorage.removeItem(LAST_ACTIVITY_KEY);
+  localStorage.removeItem(PERMISSIONS_KEY);
+};
+
+// Permissions are no longer claims in the access token: the server resolves
+// them per request. The UI keeps the last set from verify-login/me-access.
+export const getStoredPermissions = (): string[] | null => {
+  try {
+    const raw = localStorage.getItem(PERMISSIONS_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed) ? parsed.filter((p) => typeof p === "string") : null;
+  } catch {
+    return null;
+  }
+};
+
+export const storePermissions = (permissions: string[]) => {
+  localStorage.setItem(PERMISSIONS_KEY, JSON.stringify(permissions));
 };
 
 // One-off message shown on the login page after we sign the user out

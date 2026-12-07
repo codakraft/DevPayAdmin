@@ -8,7 +8,7 @@ import {
 import { formatRoleName } from "../../../helpers";
 import {
   Permissions,
-  STAFF_ROLES,
+  PRIVILEGED_ROLES,
   getErrorMessage,
 } from "../../../helpers/auth";
 import { useAuth } from "../../../context/AuthContext";
@@ -36,12 +36,13 @@ const useAdminUserActions = () => {
   const [activateUser] = useActivateUserMutation();
   const [deactivateUser] = useDeactivateUserMutation();
 
-  // A company Admin can only manage staff users in their company, and never themselves
+  // A company Admin can manage staff and custom-role users in their company
+  // (never Admins/SuperAdmins), and never themselves
   const canManageUser = (user: AdminUser) =>
     can(Permissions.UsersManage) &&
     user.id !== currentUser?.uid &&
     (isSuperAdmin ||
-      userRoleNames(user).every((name) => STAFF_ROLES.has(name)));
+      userRoleNames(user).every((name) => !PRIVILEGED_ROLES.has(name)));
 
   // Replaces all of the user's roles with `newRoleId`. Returns true if the new role was assigned.
   const changeRole = async (user: AdminUser, newRoleId: string) => {

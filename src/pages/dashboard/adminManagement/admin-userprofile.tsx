@@ -3,9 +3,15 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import Button from "../../../ui/components/button/button";
 import "./admin-userprofile.css";
 import "./styless.css";
-import { formatDate, formatRoleName, formatUserRoles } from "../../../helpers";
+import {
+  formatDate,
+  formatPermission,
+  formatRoleName,
+  formatUserRoles,
+} from "../../../helpers";
 import {
   useGetAdminUserByIdQuery,
+  useGetUserAccessQuery,
   useUpdateAdminUserMutation,
 } from "../../../store/apiSlice";
 import { getErrorMessage } from "../../../helpers/auth";
@@ -26,6 +32,15 @@ const AdminUserProfile: React.FC = () => {
   const user = data?.data ?? stateUser;
   const [updateAdminUser, { isLoading: savingName }] =
     useUpdateAdminUserMutation();
+
+  // Why this user can (or can't) do something: each role's permissions and
+  // the effective union. Hidden when the endpoint isn't available.
+  const accessUserId = userId ?? stateUser?.id ?? "";
+  const { data: accessData, isError: accessError } = useGetUserAccessQuery(
+    accessUserId,
+    { skip: !accessUserId }
+  );
+  const access = accessError ? undefined : accessData?.data;
 
   const { assignableRoles, busyUserId, canManageUser, changeRole, setActive } =
     useAdminUserActions();
@@ -278,6 +293,52 @@ const AdminUserProfile: React.FC = () => {
             </div>
           )}
         </div>
+
+        {access && (
+          <div className="profile-card access-card">
+            <h3 className="access-card-title">Access</h3>
+            <p className="access-card-subtitle">
+              What each role supplies, and everything this user can do.
+            </p>
+            {access.roles.map((role) => (
+              <div className="access-role" key={role.roleId}>
+                <div className="access-role-name">
+                  {formatRoleName(role.name)}
+                  <span
+                    className={`role-badge ${role.isSystem ? "system" : "custom"}`}
+                  >
+                    {role.isSystem ? "System" : "Custom"}
+                  </span>
+                </div>
+                <div className="access-role-permissions">
+                  {role.permissions.length === 0 ? (
+                    <span className="permission-chip">No permissions</span>
+                  ) : (
+                    role.permissions.map((permission) => (
+                      <span className="permission-chip" key={permission}>
+                        {formatPermission(permission)}
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
+            ))}
+            <div className="access-role effective">
+              <div className="access-role-name">Effective permissions</div>
+              <div className="access-role-permissions">
+                {access.effectivePermissions.length === 0 ? (
+                  <span className="permission-chip">None</span>
+                ) : (
+                  access.effectivePermissions.map((permission) => (
+                    <span className="permission-chip all" key={permission}>
+                      {formatPermission(permission)}
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </>
   );

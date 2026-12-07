@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import "./Header.css";
 
 interface HeaderProps {
@@ -22,10 +23,10 @@ const Header: React.FC<HeaderProps> = ({ username, onMenuClick }) => {
       </button>
 
       <div className="header-actions">
-        <div className="user-profile">
+        <Link to="/profile" className="user-profile" title="View your profile">
           <div className="avatar">{username.charAt(0).toUpperCase()}</div>
           <span className="name">{username}</span>
-        </div>
+        </Link>
       </div>
     </header>
   );

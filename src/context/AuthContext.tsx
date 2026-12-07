@@ -6,21 +6,25 @@ import React, {
   useEffect,
   useCallback,
   useMemo,
+  useRef,
 } from "react";
 import {
   storeTokens,
   useLoginMutation,
   useVerifyLoginMutation,
+  useLazyGetMyAccessQuery,
 } from "../store/apiSlice";
 import {
   ACCESS_TOKEN_KEY,
   REFRESH_TOKEN_KEY,
   USER_KEY,
   PENDING_USER_KEY,
+  PERMISSIONS_KEY,
   AUTH_TOKEN_CHANGED_EVENT,
   clearStoredAuth,
   decodeToken,
-  hasPermission,
+  getStoredPermissions,
+  storePermissions,
   isSuperAdmin as claimsAreSuperAdmin,
 } from "../helpers/auth";
 
@@ -32,6 +36,8 @@ interface User {
 
 interface AuthContextType {
   isAuthenticated: boolean;
+  // Re-resolves the caller's permissions from the server (admin/me/access)
+  refreshPermissions: () => void;
   login: (
     email: string,
     password: string,
@@ -70,15 +76,47 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [loginMutation, { isLoading: loginLoading }] = useLoginMutation();
   const [verifyLoginMutation, { isLoading: verifyLoginLoading }] =
     useVerifyLoginMutation();
+  const [fetchMyAccess] = useLazyGetMyAccessQuery();
 
-  // Roles and permissions come from the JWT and are re-derived whenever it changes
+  // Roles and passwordChangeRequired still come from the JWT. Permissions do
+  // not: the server resolves them per request, so the UI keeps the set from
+  // verify-login and re-resolves it via admin/me/access.
   const claims = useMemo(() => decodeToken(accessToken), [accessToken]);
+  const [resolvedPermissions, setResolvedPermissions] = useState<
+    string[] | null
+  >(getStoredPermissions);
+  const lastPermissionsFetchAt = useRef(0);
+
+  const applyPermissions = useCallback((permissions: string[]) => {
+    storePermissions(permissions);
+    setResolvedPermissions(permissions);
+  }, []);
+
+  // A role/permission change takes effect server-side within ~30s without a
+  // new token, so the stored set can go stale mid-session.
+  const refreshPermissions = useCallback(() => {
+    if (!localStorage.getItem(ACCESS_TOKEN_KEY)) return;
+    lastPermissionsFetchAt.current = Date.now();
+    fetchMyAccess()
+      .unwrap()
+      .then((response) => {
+        const effective = response?.data?.effectivePermissions;
+        if (Array.isArray(effective)) {
+          applyPermissions(effective);
+        }
+      })
+      .catch(() => {
+        // Endpoint unavailable (old backend) or transient failure: keep the
+        // current set. The API enforces the real rules either way.
+      });
+  }, [fetchMyAccess, applyPermissions]);
 
   const clearAuthData = useCallback(() => {
     clearStoredAuth();
     setAccessToken(null);
     setUser(null);
     setIsAuthenticated(false);
+    setResolvedPermissions(null);
   }, []);
 
   const buildUserProfile = useCallback((userData: any): User | null => {
@@ -146,6 +184,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           setAccessToken(token);
           setUser(userProfile);
           setIsAuthenticated(true);
+          // Stored permissions may be stale: re-resolve them server-side
+          refreshPermissions();
         } catch (error) {
           console.error("[AuthContext] Error parsing user data:", error);
           clearAuthData();
@@ -171,12 +211,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         setTimeout(() => {
           refreshAuth();
         }, 100);
+      } else if (e.key === PERMISSIONS_KEY) {
+        // Another tab re-resolved (or cleared) the permissions
+        setResolvedPermissions(getStoredPermissions());
       }
     };
 
     // The API layer refreshed the token in this tab
     const handleTokenChanged = () => {
       setAccessToken(localStorage.getItem(ACCESS_TOKEN_KEY));
+      refreshPermissions();
     };
 
     // Listen for window focus (helps with Paystack redirect)
@@ -187,6 +231,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         setTimeout(() => {
           refreshAuth();
         }, 100);
+      } else if (token && isAuthenticated) {
+        // Permissions can change mid-session (~30s server propagation), so
+        // re-resolve on focus, at most every 30 seconds
+        if (Date.now() - lastPermissionsFetchAt.current > 30_000) {
+          refreshPermissions();
+        }
       }
     };
 
@@ -199,7 +249,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       window.removeEventListener(AUTH_TOKEN_CHANGED_EVENT, handleTokenChanged);
       window.removeEventListener("focus", handleWindowFocus);
     };
-  }, [refreshAuth, clearAuthData, buildUserProfile, isAuthenticated]);
+  }, [
+    refreshAuth,
+    clearAuthData,
+    buildUserProfile,
+    isAuthenticated,
+    refreshPermissions,
+  ]);
 
   const login = async (email: string, password: string) => {
     try {
@@ -227,6 +283,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const authData = getAuthData(response);
       const { accessToken: newAccessToken, refreshToken, user: userData } =
         authData || {};
+
+      // verify-login returns the resolved permissions; the token no longer
+      // carries them as claims
+      if (Array.isArray(authData?.permissions)) {
+        applyPermissions(authData.permissions);
+      }
 
       // Check if password change is required
       if (authData?.requiresPasswordChange) {
@@ -297,11 +359,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     window.location.href = "/login";
   };
 
-  const permissions = useMemo(() => claims?.permissions ?? [], [claims]);
+  // Server-resolved permissions, falling back to JWT claims while the backend
+  // still issues them (pre-migration tokens)
+  const permissions = useMemo(
+    () => resolvedPermissions ?? claims?.permissions ?? [],
+    [resolvedPermissions, claims],
+  );
   const roles = useMemo(() => claims?.roles ?? [], [claims]);
   const can = useCallback(
-    (permission: string) => hasPermission(claims, permission),
-    [claims],
+    (permission: string) => permissions.includes(permission),
+    [permissions],
   );
   const hasRole = useCallback(
     (...wanted: string[]) => wanted.some((role) => roles.includes(role)),
@@ -318,6 +385,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         logout,
         user,
         refreshAuth,
+        refreshPermissions,
         completePasswordChange,
         roles,
         permissions,

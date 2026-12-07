@@ -11,7 +11,7 @@ import { Permissions } from "../../../helpers/auth";
 
 function AdminManagement() {
   const navigate = useNavigate();
-  const { can, isSuperAdmin } = useAuth();
+  const { can } = useAuth();
   const [activeTimeFilter, setActiveTimeFilter] = useState<"week" | "year">(
     "week"
   );
@@ -46,7 +46,8 @@ function AdminManagement() {
               </button>
             )}
 
-            {isSuperAdmin && (
+            {/* Anyone on this page holds users.view, which the roles list needs */}
+            {can(Permissions.UsersView) && (
               <button
                 className="create-roles-button"
                 onClick={handleCreateAdminRolesClick}

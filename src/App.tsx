@@ -41,6 +41,7 @@ import OngoingCollections from "./pages/dashboard/loan/allCollection";
 import Wallet from "./pages/dashboard/wallet";
 import PaymentSuccess from "./pages/payment-success";
 import Disburse from "./pages/dashboard/disbursements";
+import MyProfile from "./pages/dashboard/profile";
 import AllDisbursements from "./pages/dashboard/disbursements/allDisbursements";
 import DisbursementDetails from "./pages/dashboard/disbursements/details";
 
@@ -58,6 +59,7 @@ function App() {
           <Route element={<ProtectedRoute />}>
             <Route element={<DashboardLayout />}>
               <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/profile" element={<MyProfile />} />
 
               <Route
                 element={<RequirePermission permission={Permissions.UsersView} />}
@@ -84,13 +86,11 @@ function App() {
                 element={<RequirePermission permission={Permissions.UsersView} />}
               >
                 <Route path="/admin-management" element={<AdminManagement />} />
+                {/* Viewing roles needs users.view (the block above); editing
+                    is gated inside the page by roles.manage */}
                 <Route
                   path="/admin-management/roles-permissions"
-                  element={
-                    <RequirePermission roles={["SuperAdmin"]}>
-                      <RolesPermissions />
-                    </RequirePermission>
-                  }
+                  element={<RolesPermissions />}
                 />
                 <Route
                   path="/admin-management/admin-userProfile/:userId"
